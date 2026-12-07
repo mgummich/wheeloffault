@@ -32,22 +32,22 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "redis": "^6.3.1"
+    "redis": "^6.4.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.6",
+    "@biomejs/biome": "^2.6.10",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "concurrently": "^10.0.7",
-    "fast-check": "^4.10.3",
-    "marked": "^18.2.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "fast-check": "^4.11.0",
+    "marked": "^18.4.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@11.24.0"
 }
