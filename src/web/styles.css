@@ -371,14 +371,6 @@ textarea {
   width: 100%;
 }
 
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-
 button,
 .button {
   display: inline-block;
@@ -413,6 +405,14 @@ button.quiet,
 button.big {
   font-size: 1.25rem;
   padding: 0.9rem 2.5rem;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 
 fieldset {
