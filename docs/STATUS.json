@@ -23,7 +23,7 @@
     {
       "name": "test:integration (pnpm test:integration)",
       "status": "pass",
-      "details": "7 test files, 63 tests passed."
+      "details": "7 test files, 64 tests passed."
     },
     {
       "name": "build (pnpm build)",

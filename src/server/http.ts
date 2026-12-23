@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
-import { DomainError } from '../domain/errors.ts';
+import { DomainError, httpStatusOf } from '../domain/errors.ts';
 import { assertPolicy } from '../domain/fairness/policy.ts';
 import { memberReport } from '../domain/projections/report.ts';
 import {
@@ -184,6 +184,8 @@ export function createHttpServer(
       json(res, 401, { error: 'Invalid password', code: 'invalid_password' });
       return;
     }
+    // A team behind one proxy/NAT logs in together after every restart; only failures may count.
+    auth.forgetAttempt(ip);
     const sid = auth.createSession();
     res.setHeader('set-cookie', sessionCookieHeader(sid, auth.secureCookie(req)));
     res.writeHead(204);
@@ -451,8 +453,7 @@ export function createHttpServer(
       else json(res, 404, { error: 'No frontend built', code: 'no_frontend_built' });
     } catch (err) {
       if (err instanceof DomainError) {
-        const status = err.status === 'not_found' ? 404 : err.status === 'conflict' ? 409 : 400;
-        json(res, status, { error: err.message, code: err.code, ...err.details });
+        json(res, httpStatusOf(err), { error: err.message, code: err.code, ...err.details });
       } else if (err instanceof ConcurrencyError) {
         json(res, 409, {
           error: 'Concurrent change, please retry',

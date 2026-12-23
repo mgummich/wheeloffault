@@ -163,7 +163,7 @@ Sessions slide their expiry on use (12h) but always expire after 7 days of
 elapsed time regardless of activity.
 
 **Single-instance only.** Sessions and the login-attempt counts used for
-rate limiting (every attempt, not just failures) live in two separate
+rate limiting (every attempt counts until it succeeds) live in two separate
 in-memory `Map`s (`sessions`, `failures` in `src/server/auth.ts`), per
 process — nothing shares this
 state across replicas, including `REDIS_URL` (that only fans out domain

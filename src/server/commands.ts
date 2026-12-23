@@ -55,6 +55,7 @@ export function createCommands(
     loadTeam,
 
     async listTeams(): Promise<TeamState[]> {
+      // shortcut: replays every team's full stream (one query per team), upgrade to a count query when the start page gets slow.
       const ids = await store.streamsWithEvent('TeamCreated');
       return Promise.all(ids.map(async (id) => replay(await store.load(id))));
     },

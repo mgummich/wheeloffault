@@ -1,5 +1,5 @@
 import * as decide from '../domain/decisions.ts';
-import { DomainError } from '../domain/errors.ts';
+import { DomainError, httpStatusOf } from '../domain/errors.ts';
 import { type DomainEvent, type StoredEvent, upcast } from '../domain/events.ts';
 import { randomHex } from '../domain/fairness/draw.ts';
 import type { FairnessPolicy } from '../domain/fairness/policy.ts';
@@ -229,8 +229,7 @@ function now(): string {
 function toApiError(err: unknown): ApiError {
   if (err instanceof ApiError) return err;
   if (err instanceof DomainError) {
-    const status = err.status === 'not_found' ? 404 : err.status === 'conflict' ? 409 : 400;
-    return new ApiError(status, err.message, {
+    return new ApiError(httpStatusOf(err), err.message, {
       error: err.message,
       code: err.code,
       ...err.details,
