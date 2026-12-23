@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM node:26-alpine AS build
 WORKDIR /app
-RUN npm install -g pnpm@11.24.0
+RUN npm install -g pnpm@12.30.1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN pnpm install --frozen-lockfile
 COPY . .

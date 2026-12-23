@@ -4,7 +4,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    # pnpm 11 refuses releases younger than a day (minimumReleaseAge).
+    # pnpm 11+ refuses releases younger than a day (minimumReleaseAge).
     cooldown:
       default-days: 1
     groups:

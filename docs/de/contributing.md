@@ -13,10 +13,10 @@ _Schuldrad-Betriebsamt — Direktion für Personal_
   `.ts`-Quellcode direkt unter Nodes nativem Type-Stripping aus. Es gibt
   keinen Build-Schritt zur Laufzeit und keinen Bundler in Produktion; eine
   niedrigere Node-Version kann den Server schlicht nicht ausführen.
-- **pnpm 11** wie in `packageManager` in `package.json` deklariert. CI
+- **pnpm 12** wie in `packageManager` in `package.json` deklariert. CI
   installiert es über `pnpm/action-setup@v4` (`.github/workflows/pages.yml`,
   `.github/workflows/ci.yml`), nicht über Corepack; das Dockerfile
-  installiert es explizit (`npm install -g pnpm@11.24.0`), weil
+  installiert es explizit (`npm install -g pnpm@12.30.1`), weil
   das Laufzeit-Image `npm`/`npx`/`corepack` danach entfernt. `.npmrc` setzt
   `auto-install-peers=true`. Die übrige pnpm-Konfiguration steht in
   `pnpm-workspace.yaml` — `allowBuilds: esbuild: true` (lässt esbuilds
