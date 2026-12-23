@@ -161,7 +161,16 @@ Without `SCHULDRAD_ALLOWED_HOSTS` set, a DNS-rebinding attacker can still
 reach the API with a same-origin-looking request (Origin and Host both
 resolve to the attacker's own domain, so the Origin check passes) — the
 Content-Type and Origin checks above narrow the CSRF surface but do not by
-themselves close DNS rebinding. Setting the allowlist does.
+themselves close DNS rebinding. Setting the allowlist does. A § 1a
+password closes it too, since the `SameSite=Strict` session cookie is
+never sent to the attacker's domain. The server logs a warning at boot
+when it listens on a non-loopback address with neither one set.
+
+Every response also carries a same-origin Content-Security-Policy
+(`script-src 'self'`, no inline scripts, `frame-ancestors 'none'`;
+`CONTENT_SECURITY_POLICY` in `src/server/http.ts`) as defence in depth
+against XSS. Inline styles stay allowed for React `style` props and the
+generated docs pages.
 
 ## § 2 `teamId` is not a capability
 
@@ -290,8 +299,9 @@ database the operator's browser does not control.
   even with § 1a enabled — see § 2). Without § 1a, from anyone who can
   reach the server at all.
 - Availability — outside of § 1a's login rate limiting and a fixed cap of
-  100 concurrent SSE connections per team (`MAX_SSE_CLIENTS_PER_TEAM` in
-  `src/server/http.ts`, returns 503 beyond it), there is no general request
+  100 concurrent SSE connections per team and 1000 per process
+  (`MAX_SSE_CLIENTS_PER_TEAM` / `MAX_SSE_CLIENTS_TOTAL` in
+  `src/server/http.ts`, returns 503 beyond either), there is no general request
   rate limiting; a server exposed to an untrusted network can still be
   flooded on any other route.
 - Anything about the underlying host, container runtime, SQLite/Postgres

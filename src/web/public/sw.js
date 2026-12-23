@@ -3,9 +3,9 @@
 // context — that only works while this script stays sloppy-mode (no 'use strict').
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = `schuldrad-shell:${SCOPE.pathname}:`;
-const CACHE = `${CACHE_PREFIX}v2`;
+const CACHE = `${CACHE_PREFIX}v3`;
 const shellUrl = (path) => new URL(path, SCOPE).href;
-const SHELL = ['', 'index.html', 'manifest.webmanifest', 'icon.svg'].map(shellUrl);
+const SHELL = ['', 'index.html', 'manifest.webmanifest', 'icon.svg', 'theme-init.js'].map(shellUrl);
 
 function cacheableResponse(response) {
   return response.ok && response.type === 'basic';

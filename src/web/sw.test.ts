@@ -41,6 +41,7 @@ describe('service worker caching', () => {
       '/wheeloffault/index.html',
       '/wheeloffault/manifest.webmanifest',
       '/wheeloffault/icon.svg',
+      '/wheeloffault/theme-init.js',
     ]);
   });
 

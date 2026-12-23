@@ -26,6 +26,20 @@ type Route = { method: string; pattern: RegExp; keys: string[]; handler: Handler
 
 export const MAX_BODY = 64 * 1024;
 export const MAX_SSE_CLIENTS_PER_TEAM = 100;
+/** Process-wide cap: the per-team cap alone is no bound while teams are free to create. */
+export const MAX_SSE_CLIENTS_TOTAL = 1000;
+/** Same-origin only; inline styles stay allowed for React `style` props and the docs pages. */
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'DELETE', 'PATCH']);
 
 /** Validates the `:teamId` route param — every handler below needs it. */
@@ -40,11 +54,13 @@ export function createHttpServer(
   staticDir: string | null,
   auth: Auth = createAuth({}),
   env: NodeJS.ProcessEnv = process.env,
+  maxSseClients = MAX_SSE_CLIENTS_TOTAL,
 ) {
   const routes: Route[] = [];
   const sseClients = new Map<string, Set<Res>>();
   // sessionId per open SSE connection, so a logout/expiry can close just that session's streams.
   const sseSessionByClient = new Map<Res, string>();
+  let sseClientCount = 0;
   auth.onSessionEnd((sid) => {
     for (const clients of sseClients.values()) {
       for (const res of clients) {
@@ -358,6 +374,13 @@ export function createHttpServer(
       });
       return;
     }
+    if (sseClientCount >= maxSseClients) {
+      json(res, 503, {
+        error: 'Too many concurrent connections',
+        code: 'too_many_connections',
+      });
+      return;
+    }
     res.writeHead(200, {
       'content-type': 'text/event-stream',
       'cache-control': 'no-store',
@@ -371,21 +394,22 @@ export function createHttpServer(
     const clients = sseClients.get(teamId) ?? new Set<Res>();
     clients.add(res);
     sseClients.set(teamId, clients);
+    sseClientCount++;
     if (sid) sseSessionByClient.set(res, sid);
     const heartbeat = setInterval(() => res.write(': ping\n\n'), 25_000);
     req.on('close', () => {
       clearInterval(heartbeat);
-      clients.delete(res);
+      if (clients.delete(res)) sseClientCount--;
       sseSessionByClient.delete(res);
       if (clients.size === 0) sseClients.delete(teamId);
     });
   });
 
   async function handle(req: Req, res: Res) {
-    // Every response: no framing (clickjacking the open default mode), no MIME sniffing.
+    // Every response: no framing (clickjacking the open default mode), no MIME sniffing, same-origin CSP.
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('x-frame-options', 'DENY');
-    res.setHeader('content-security-policy', "frame-ancestors 'none'");
+    res.setHeader('content-security-policy', CONTENT_SECURITY_POLICY);
     try {
       let url: URL;
       try {

@@ -14,8 +14,8 @@ function detectTheme(): Theme {
   return 'system';
 }
 
-// Read synchronously at module init, before first render: the index.html
-// inline script already set the DOM attribute to avoid a flash, this just
+// Read synchronously at module init, before first render: public/theme-init.js
+// (loaded blocking from index.html) already set the DOM attribute to avoid a flash, this just
 // syncs the in-memory value with it.
 let theme: Theme = detectTheme();
 const listeners = new Set<() => void>();
