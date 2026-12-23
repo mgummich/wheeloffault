@@ -4,7 +4,7 @@ import { type AddressInfo, connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { clientIp, createAuth } from './auth.ts';
+import { clientIp, createAuth, exposureWarning, MAX_TRACKED_IPS } from './auth.ts';
 import { createCommands } from './commands.ts';
 import { openEventStore } from './eventStore.ts';
 import { createHttpServer } from './http.ts';
@@ -135,6 +135,35 @@ describe('clientIp / TRUST_PROXY gating', () => {
     expect(auth.secureCookie(httpsReq)).toBe(false);
     expect(trustedAuth.secureCookie(httpsReq)).toBe(true);
     expect(trustedAuth.secureCookie(fakeReq({ 'x-forwarded-proto': 'http' }))).toBe(false);
+  });
+});
+
+describe('rate-limit memory bound', () => {
+  it('evicts the oldest-tracked IP once MAX_TRACKED_IPS addresses are tracked', () => {
+    const auth = createAuth({ SCHULDRAD_PASSWORD: 'geheim' });
+    for (let i = 0; i < 5; i++) auth.recordAttempt('victim');
+    expect(auth.rateLimited('victim')).not.toBeNull();
+    for (let i = 0; i < MAX_TRACKED_IPS; i++) auth.recordAttempt(`10.${i}`);
+    expect(auth.rateLimited('victim')).toBeNull();
+    expect(auth.rateLimited(`10.${MAX_TRACKED_IPS - 1}`)).toBeNull(); // one attempt, not limited
+  });
+
+  it('checking an IP that never attempted does not start tracking it', () => {
+    const auth = createAuth({ SCHULDRAD_PASSWORD: 'geheim' });
+    for (let i = 0; i < 5; i++) auth.recordAttempt('a');
+    // Many lookups of fresh IPs must not push 'a' out of the map.
+    for (let i = 0; i < MAX_TRACKED_IPS; i++) auth.rateLimited(`10.${i}`);
+    expect(auth.rateLimited('a')).not.toBeNull();
+  });
+});
+
+describe('exposureWarning', () => {
+  it('warns only for a non-loopback bind with neither password nor Host allowlist', () => {
+    expect(exposureWarning('0.0.0.0', {}, false)).toMatch(/DNS rebinding/);
+    expect(exposureWarning('127.0.0.1', {}, false)).toBeNull();
+    expect(exposureWarning('::1', {}, false)).toBeNull();
+    expect(exposureWarning('0.0.0.0', {}, true)).toBeNull();
+    expect(exposureWarning('0.0.0.0', { SCHULDRAD_ALLOWED_HOSTS: 'a.internal' }, false)).toBeNull();
   });
 });
 

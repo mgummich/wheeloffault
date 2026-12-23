@@ -243,7 +243,9 @@ proxy_buffering off;
 Hat ein Team bereits 100 gleichzeitige `/api/teams/:teamId/events`-Verbindungen
 offen, erhält der 101. Verbindungsversuch `503`; dies ist ein fester, nicht
 konfigurierbarer Grenzwert (`MAX_SSE_CLIENTS_PER_TEAM` in
-`src/server/http.ts`).
+`src/server/http.ts`). Zusätzlich hält ein Serverprozess über alle Teams
+hinweg höchstens 1000 SSE-Verbindungen (`MAX_SSE_CLIENTS_TOTAL`), darüber
+ebenfalls `503`.
 
 ## § 4 Bind-Adresse, Reverse Proxy und TLS
 

@@ -9,7 +9,7 @@ import { verifySpin } from '../domain/fairness/draw.ts';
 import type { MemberReport } from '../domain/projections/report.ts';
 import { createCommands } from './commands.ts';
 import { openEventStore } from './eventStore.ts';
-import { createHttpServer, MAX_SSE_CLIENTS_PER_TEAM } from './http.ts';
+import { CONTENT_SECURITY_POLICY, createHttpServer, MAX_SSE_CLIENTS_PER_TEAM } from './http.ts';
 import type { SpinView, TeamView } from '../domain/views.ts';
 
 /** Boots the real HTTP server on an in-memory store; tests talk plain HTTP. */
@@ -396,6 +396,91 @@ describe('API', () => {
       await Promise.all(conns.map((c) => c.body?.cancel()));
     }
   });
+
+  it('503s past the process-wide SSE cap across teams, and frees a slot when a stream closes', async () => {
+    const store = openEventStore(':memory:');
+    const http = createHttpServer(createCommands(store), null, undefined, {}, 2);
+    await new Promise<void>((r) => http.server.listen(0, '127.0.0.1', r));
+    const capBase = `http://127.0.0.1:${(http.server.address() as AddressInfo).port}`;
+    const newTeam = async (name: string) =>
+      (
+        (await (
+          await fetch(`${capBase}/api/teams`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ name }),
+          })
+        ).json()) as TeamView
+      ).teamId;
+    const events = (teamId: string) => fetch(`${capBase}/api/teams/${teamId}/events`);
+    const [a, b, c] = [await newTeam('A'), await newTeam('B'), await newTeam('C')];
+    const open = [await events(a), await events(b)];
+    try {
+      const rejected = await events(c);
+      expect(rejected.status).toBe(503);
+      expect(await rejected.json()).toEqual({
+        error: 'Too many concurrent connections',
+        code: 'too_many_connections',
+      });
+      await open[0]?.body?.cancel();
+      let retry = await events(c);
+      for (let i = 0; retry.status === 503 && i < 50; i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        retry = await events(c);
+      }
+      expect(retry.status).toBe(200);
+      open.push(retry);
+    } finally {
+      await Promise.all(open.map((r) => r.body?.cancel()));
+      http.server.closeAllConnections();
+      await new Promise<void>((r) => http.server.close(() => r()));
+      store.close();
+    }
+  });
+
+  it('does not leak an SSE slot when the client aborts while the team load is in flight', async () => {
+    const store = openEventStore(':memory:');
+    const commands = createCommands(store);
+    let release: () => void = () => {};
+    let gated = false;
+    const slowCommands = {
+      ...commands,
+      loadTeam: async (teamId: string) => {
+        if (gated) await new Promise<void>((r) => (release = r));
+        return commands.loadTeam(teamId);
+      },
+    };
+    const http = createHttpServer(slowCommands, null, undefined, {}, 1);
+    await new Promise<void>((r) => http.server.listen(0, '127.0.0.1', r));
+    const capBase = `http://127.0.0.1:${(http.server.address() as AddressInfo).port}`;
+    const team = (await (
+      await fetch(`${capBase}/api/teams`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'A' }),
+      })
+    ).json()) as TeamView;
+    const url = `${capBase}/api/teams/${team.teamId}/events`;
+    try {
+      gated = true;
+      const abort = new AbortController();
+      const pending = fetch(url, { signal: abort.signal }).catch(() => null);
+      await new Promise((r) => setTimeout(r, 50)); // request reaches the gated loadTeam
+      abort.abort();
+      await pending;
+      await new Promise((r) => setTimeout(r, 50)); // server sees the disconnect
+      gated = false;
+      release();
+      await new Promise((r) => setTimeout(r, 50)); // handler resumes against the dead response
+      const res = await fetch(url);
+      expect(res.status).toBe(200); // the cap of 1 is still free
+      await res.body?.cancel();
+    } finally {
+      http.server.closeAllConnections();
+      await new Promise<void>((r) => http.server.close(() => r()));
+      store.close();
+    }
+  });
 });
 
 describe('CSRF / DNS-rebinding defenses', () => {
@@ -496,7 +581,9 @@ describe('static fallback', () => {
       for (const path of ['/', '/api/health']) {
         const res = await fetch(`${ctx.base}${path}`);
         expect(res.headers.get('x-frame-options')).toBe('DENY');
-        expect(res.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
+        expect(res.headers.get('content-security-policy')).toBe(CONTENT_SECURITY_POLICY);
+        expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self'");
+        expect(CONTENT_SECURITY_POLICY).toContain("frame-ancestors 'none'");
         expect(res.headers.get('x-content-type-options')).toBe('nosniff');
       }
     } finally {

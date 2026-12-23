@@ -23,7 +23,8 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       EVENT_STORE: postgres
-      DATABASE_URL: postgres://schuldrad:schuldrad@postgres:5432/schuldrad
+      # Set POSTGRES_PASSWORD (URL-safe characters only) for anything beyond a local try-out.
+      DATABASE_URL: postgres://schuldrad:${POSTGRES_PASSWORD:-schuldrad}@postgres:5432/schuldrad
       REDIS_URL: redis://redis:6379
     depends_on:
       postgres:
@@ -37,7 +38,7 @@ services:
     environment:
       POSTGRES_DB: schuldrad
       POSTGRES_USER: schuldrad
-      POSTGRES_PASSWORD: schuldrad
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-schuldrad}
     # The app connects once at boot; without this it races initdb's restart.
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "schuldrad", "-d", "schuldrad"]

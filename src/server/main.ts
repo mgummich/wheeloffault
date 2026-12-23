@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { StoredEvent } from '../domain/events.ts';
-import { createAuth } from './auth.ts';
+import { createAuth, exposureWarning } from './auth.ts';
 import { createBroadcastHub, openRedisBroadcastHub } from './broadcast.ts';
 import { createCommands } from './commands.ts';
 import { createHttpServer } from './http.ts';
@@ -22,6 +22,8 @@ const store = await openConfiguredEventStore(process.env, dataDir);
 let broadcast: (teamId: string, events: StoredEvent[]) => void = () => {};
 const commands = createCommands(store, (teamId, events) => broadcast(teamId, events));
 const auth = createAuth(process.env);
+const warning = exposureWarning(host, process.env, auth.enabled);
+if (warning) console.warn(warning);
 const http = createHttpServer(commands, process.env.WEB_DIR === '' ? null : webDir, auth);
 const hub = process.env.REDIS_URL
   ? await openRedisBroadcastHub(process.env.REDIS_URL, http.broadcast)

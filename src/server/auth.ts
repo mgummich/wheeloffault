@@ -12,6 +12,8 @@ const SESSION_ID_BYTES = 32;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 5;
 const SWEEP_INTERVAL_MS = 60_000;
+/** Bounds the rate-limit map against an attacker rotating through many addresses (e.g. IPv6). */
+export const MAX_TRACKED_IPS = 10_000;
 
 const SESSION_COOKIE = 'schuldrad_session';
 
@@ -138,20 +140,46 @@ export function createAuth(
     rateLimited(ip) {
       const now = Date.now();
       const ts = (failures.get(ip) ?? []).filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-      failures.set(ip, ts);
+      if (failures.has(ip)) failures.set(ip, ts);
       if (ts.length < RATE_LIMIT_MAX) return null;
       return Math.max(1, Math.ceil((RATE_LIMIT_WINDOW_MS - (now - (ts[0] ?? now))) / 1000));
     },
     recordAttempt(ip) {
-      const ts = failures.get(ip) ?? [];
-      ts.push(Date.now());
-      failures.set(ip, ts);
+      const ts = failures.get(ip);
+      if (ts) {
+        ts.push(Date.now());
+        return;
+      }
+      // Evict the oldest-tracked IP. Whoever can rotate through this many
+      // addresses a minute is past what a per-IP limit can stop anyway.
+      if (failures.size >= MAX_TRACKED_IPS) failures.delete(failures.keys().next().value as string);
+      failures.set(ip, [Date.now()]);
     },
     secureCookie(req) {
       if (env.SCHULDRAD_SECURE_COOKIES === '1') return true;
       return env.SCHULDRAD_TRUST_PROXY === '1' && req.headers['x-forwarded-proto'] === 'https';
     },
   };
+}
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
+
+/**
+ * Boot-time warning for the riskiest default: listening beyond loopback with
+ * neither a password nor a Host allowlist leaves every team open to DNS
+ * rebinding from any web page a team member visits (SECURITY.md § 1b).
+ */
+export function exposureWarning(
+  host: string,
+  env: NodeJS.ProcessEnv,
+  authEnabled: boolean,
+): string | null {
+  if (LOOPBACK_HOSTS.has(host) || authEnabled || env.SCHULDRAD_ALLOWED_HOSTS) return null;
+  return (
+    `WARNING: listening on ${host} without SCHULDRAD_PASSWORD or SCHULDRAD_ALLOWED_HOSTS. ` +
+    'Any web page a team member opens can read and change every team via DNS rebinding. ' +
+    'Set at least one of them, see SECURITY.md § 1b.'
+  );
 }
 
 /**

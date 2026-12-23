@@ -226,7 +226,9 @@ proxy_buffering off;
 **SSE connections are capped at 100 per team.** The check is `>=`, so once
 a team already has 100 concurrent `/api/teams/:teamId/events` connections open,
 the 101st connection attempt gets `503`; this is a fixed, non-configurable
-limit (`MAX_SSE_CLIENTS_PER_TEAM` in `src/server/http.ts`).
+limit (`MAX_SSE_CLIENTS_PER_TEAM` in `src/server/http.ts`). On top of that,
+one server process holds at most 1000 SSE connections across all teams
+(`MAX_SSE_CLIENTS_TOTAL`), also answered with `503` beyond it.
 
 ## § 4 Bind address, reverse proxy, and TLS
 
