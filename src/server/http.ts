@@ -367,6 +367,9 @@ export function createHttpServer(
       json(res, 401, { error: 'Authentication required', code: 'unauthorized' });
       return;
     }
+    // The client may have gone during the await: its 'close' already fired, so
+    // registering a stream now would leak its slot forever.
+    if (res.destroyed) return;
     if ((sseClients.get(teamId)?.size ?? 0) >= MAX_SSE_CLIENTS_PER_TEAM) {
       json(res, 503, {
         error: 'Too many concurrent connections for this team',
@@ -397,7 +400,7 @@ export function createHttpServer(
     sseClientCount++;
     if (sid) sseSessionByClient.set(res, sid);
     const heartbeat = setInterval(() => res.write(': ping\n\n'), 25_000);
-    req.on('close', () => {
+    res.on('close', () => {
       clearInterval(heartbeat);
       if (clients.delete(res)) sseClientCount--;
       sseSessionByClient.delete(res);

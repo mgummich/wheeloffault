@@ -437,6 +437,50 @@ describe('API', () => {
       store.close();
     }
   });
+
+  it('does not leak an SSE slot when the client aborts while the team load is in flight', async () => {
+    const store = openEventStore(':memory:');
+    const commands = createCommands(store);
+    let release: () => void = () => {};
+    let gated = false;
+    const slowCommands = {
+      ...commands,
+      loadTeam: async (teamId: string) => {
+        if (gated) await new Promise<void>((r) => (release = r));
+        return commands.loadTeam(teamId);
+      },
+    };
+    const http = createHttpServer(slowCommands, null, undefined, {}, 1);
+    await new Promise<void>((r) => http.server.listen(0, '127.0.0.1', r));
+    const capBase = `http://127.0.0.1:${(http.server.address() as AddressInfo).port}`;
+    const team = (await (
+      await fetch(`${capBase}/api/teams`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'A' }),
+      })
+    ).json()) as TeamView;
+    const url = `${capBase}/api/teams/${team.teamId}/events`;
+    try {
+      gated = true;
+      const abort = new AbortController();
+      const pending = fetch(url, { signal: abort.signal }).catch(() => null);
+      await new Promise((r) => setTimeout(r, 50)); // request reaches the gated loadTeam
+      abort.abort();
+      await pending;
+      await new Promise((r) => setTimeout(r, 50)); // server sees the disconnect
+      gated = false;
+      release();
+      await new Promise((r) => setTimeout(r, 50)); // handler resumes against the dead response
+      const res = await fetch(url);
+      expect(res.status).toBe(200); // the cap of 1 is still free
+      await res.body?.cancel();
+    } finally {
+      http.server.closeAllConnections();
+      await new Promise<void>((r) => http.server.close(() => r()));
+      store.close();
+    }
+  });
 });
 
 describe('CSRF / DNS-rebinding defenses', () => {
