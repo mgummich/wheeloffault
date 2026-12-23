@@ -41,6 +41,8 @@ export interface Auth {
    * rate limit before any of them is counted.
    */
   recordAttempt(ip: string): void;
+  /** Takes back one recorded attempt after a successful login, so only failures use up the limit. */
+  forgetAttempt(ip: string): void;
   secureCookie(req: IncomingMessage): boolean;
 }
 
@@ -154,6 +156,11 @@ export function createAuth(
       // addresses a minute is past what a per-IP limit can stop anyway.
       if (failures.size >= MAX_TRACKED_IPS) failures.delete(failures.keys().next().value as string);
       failures.set(ip, [Date.now()]);
+    },
+    forgetAttempt(ip) {
+      const ts = failures.get(ip);
+      ts?.pop();
+      if (ts?.length === 0) failures.delete(ip);
     },
     secureCookie(req) {
       if (env.SCHULDRAD_SECURE_COOKIES === '1') return true;

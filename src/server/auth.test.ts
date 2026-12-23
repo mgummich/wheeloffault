@@ -225,6 +225,22 @@ describe('auth enabled', () => {
     }
   });
 
+  it('successful logins do not use up the rate limit (a team behind one IP after a restart)', async () => {
+    const fresh = await bootAt(createAuth({ SCHULDRAD_PASSWORD: 'geheim' }));
+    try {
+      for (let i = 0; i < 8; i++) {
+        const res = await fetch(`${fresh.base}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ password: 'geheim' }),
+        });
+        expect(res.status).toBe(204);
+      }
+    } finally {
+      await fresh.dispose();
+    }
+  });
+
   it('rate-limits after 5 failed attempts per IP with Retry-After', async () => {
     for (let i = 0; i < 5; i++) {
       const res = await fetch(`${base}/api/auth/login`, {

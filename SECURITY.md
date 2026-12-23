@@ -37,9 +37,10 @@ cookie/session semantics.
 LAN, over a VPN, or through a reverse proxy without its own auth) but does
 not know the deployment password. Login attempts are rate-limited (5 per
 IP per minute, counted from the moment a request arrives — not from the
-moment a wrong password is confirmed, and counting every attempt
-including a correct one — so a burst of concurrent requests cannot all
-slip in under the limit); the password is verified with scrypt
+moment a wrong password is confirmed — so a burst of concurrent requests
+cannot all slip in under the limit; a successful login then gives its
+attempt back, so a team logging in together from one IP is not locked
+out); the password is verified with scrypt
 and a constant-time comparison, never logged, never written to disk.
 Sessions slide their expiry on use (12h) but always expire after 7 days
 regardless of activity, and every session tied to a still-open SSE stream
@@ -64,7 +65,7 @@ you choose not to unmask can still lock the login for everyone behind it;
 that trade-off is deliberate given the deployment target (§ 1).
 
 **Password mode is single-instance only.** Sessions and the login-attempt
-map (every attempt, not just failures) live in two separate in-memory
+map (every attempt counts until it succeeds) live in two separate in-memory
 `Map`s (`sessions`, `failures` in `src/server/auth.ts`), per process — there
 is no shared store, Redis included (`REDIS_URL` only fans out _domain_
 events over SSE, it does not touch auth state; see

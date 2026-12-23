@@ -98,3 +98,8 @@ export class DomainError extends Error {
     this.details = details;
   }
 }
+
+/** HTTP status for a DomainError; shared by the server and static mode so both report the same code. */
+export function httpStatusOf(err: DomainError): 404 | 409 | 400 {
+  return err.status === 'not_found' ? 404 : err.status === 'conflict' ? 409 : 400;
+}

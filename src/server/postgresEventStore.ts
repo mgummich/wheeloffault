@@ -43,6 +43,7 @@ export async function openPostgresEventStore(connectionString: string): Promise<
     ): Promise<StoredEvent[]> {
       if (events.length === 0) return [];
       const client = await pool.connect();
+      let broken: Error | undefined;
       try {
         await client.query('BEGIN');
         const versionResult = await client.query<{ version: number }>(
@@ -68,7 +69,10 @@ export async function openPostgresEventStore(connectionString: string): Promise<
         await client.query('COMMIT');
         return stored;
       } catch (err) {
-        await client.query('ROLLBACK');
+        // A dead connection fails ROLLBACK too: keep the original error, and evict the client below.
+        await client.query('ROLLBACK').catch((rollbackErr: Error) => {
+          broken = rollbackErr;
+        });
         if (
           err instanceof ConcurrencyError ||
           (err instanceof Error && (err as Error & { code?: string }).code === '23505')
@@ -77,7 +81,7 @@ export async function openPostgresEventStore(connectionString: string): Promise<
         }
         throw err;
       } finally {
-        client.release();
+        client.release(broken);
       }
     },
 

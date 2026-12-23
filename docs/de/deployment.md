@@ -172,7 +172,7 @@ Sitzungen verlängern sich bei Nutzung gleitend (12 h), laufen aber
 unabhängig von der Aktivität nach 7 Tagen endgültig ab.
 
 **Nur für eine einzelne Instanz.** Sitzungen und die Zähler für das
-Login-Rate-Limiting (jeder Versuch, nicht nur Fehlschläge) liegen in zwei
+Login-Rate-Limiting (jeder Versuch zählt, bis er gelingt) liegen in zwei
 getrennten In-Memory-`Map`s (`sessions`, `failures` in `src/server/auth.ts`),
 pro Prozess — nichts teilt diesen Zustand über Replicas hinweg, auch
 `REDIS_URL` nicht (das fächert nur Domain-Events per SSE
